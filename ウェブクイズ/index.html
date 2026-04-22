@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>たちモンクイズ</title>
+    <style>
+        :root { --main-color: #ff6b6b; --bg-overlay: rgba(255, 255, 255, 0.9); }
+        body { font-family: sans-serif; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; background-image: url('haikei.jpg'); background-size: cover; background-position: center; background-attachment: fixed; background-color: #ccc; }
+        #quiz-container { background: var(--bg-overlay); width: 90%; max-width: 450px; padding: 25px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); text-align: center; box-sizing: border-box; }
+        .hidden { display: none !important; }
+        .q-image { width: 100%; max-height: 200px; object-fit: contain; border-radius: 12px; margin: 15px 0; background: #eee; }
+        /* ルビで見にくくならないよう、少しだけpaddingとline-heightを調整 */
+        button { display: block; width: 100%; padding: 12px 8px; margin: 12px 0; font-size: 17px; font-weight: bold; cursor: pointer; border: none; border-radius: 15px; background: white; box-shadow: 0 4px 0 #ddd; transition: all 0.1s; -webkit-tap-highlight-color: transparent; line-height: 1.6; }
+        button:active { transform: translateY(3px); box-shadow: none; }
+        .primary-btn { background: var(--main-color); color: white; box-shadow: 0 4px 0 #d64545; font-size: 20px; }
+        .genre-btn { background: #4ecdc4; color: white; box-shadow: 0 4px 0 #45b7af; }
+        .score-display { font-size: 40px; font-weight: bold; color: var(--main-color); margin: 20px 0; }
+        .success-box { border: 4px dashed #ff6b6b; padding: 15px; border-radius: 15px; background: #fff; margin-top: 20px; }
+        .info-text { font-size: 18px; color: #333; line-height: 1.8; margin: 15px 0; }
+        ruby rt { font-size: 0.6em; } /* ふりがなを少し小さく */
+    </style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <div id="start-screen">
+        <h1 style="color: var(--main-color);" id="main-title">たちモンクイズ</h1>
+        <div id="status-area">
+            <p id="start-msg">
+                <ruby>全<rt>ぜん</rt></ruby>5<ruby>問中<rt>もんちゅう</rt></ruby>、4<ruby>問正解<rt>もんせいかい</rt></ruby>で<br>
+                マップにスタンプを<ruby>押<rt>お</rt></ruby>すよ！
+            </p>
+            <div id="already-claimed-msg" class="hidden">
+                <div style="border: 4px solid #4CAF50; background: #e8f5e9; padding: 15px; border-radius: 15px; color: #2e7d32; margin-top: 20px;">
+                    <p style="font-weight:bold;">【スタンプ<ruby>獲得済<rt>かくとくず</rt></ruby>み】</p>
+                    <p style="font-size:14px;">クイズは<ruby>何度<rt>なんど</rt></ruby>でも<ruby>遊<rt>あそ</rt></ruby>べるよ！<br>
+                    <ruby>好<rt>す</rt></ruby>きなジャンルに<ruby>挑戦<rt>ちょうせん</rt></ruby>してみてね。</p>
+                </div>
+            </div>
+        </div>
+        <button class="primary-btn" onclick="startQuiz('all')">クイズを<ruby>始<rt>はじ</rt></ruby>める！</button>
+    </div>
+
+    <div id="genre-screen" class="hidden">
+        <h2 style="color: #4ecdc4;">どのクイズに<ruby>挑戦<rt>ちょうせん</rt></ruby>する？</h2>
+        <button class="genre-btn" style="background: var(--main-color); box-shadow: 0 4px 0 #d64545;" onclick="startQuiz('all')">🔀 <ruby>全問<rt>ぜんもん</rt></ruby>バランスよく<ruby>出題<rt>しゅつだい</rt></ruby></button>
+        <button class="genre-btn" onclick="startQuiz('silhouette')">👤 シルエットクイズ</button>
+        <button class="genre-btn" onclick="startQuiz('shop')">🏪 お<ruby>店<rt>みせ</rt></ruby>・<ruby>商店街<rt>しょうてんがい</rt></ruby>クイズ</button>
+        <button class="genre-btn" onclick="startQuiz('name')">👾 キャラクター<ruby>名<rt>めい</rt></ruby>クイズ</button>
+        <button style="background:#eee; color:#333;" onclick="showScreen('result-screen')">１つ<ruby>前<rt>まえ</rt></ruby>の<ruby>画面<rt>がめん</rt></ruby>に<ruby>戻<rt>もど</rt></ruby>る</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div id="progress" style="color: #888; font-size: 14px;"></div>
+        <img id="quiz-image" class="q-image" src="" alt="">
+        <div id="question-text" style="font-weight:bold; margin:10px 0;"></div>
+        <div id="choices"></div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2 id="result-title"><ruby>結果発表<rt>けっかはっぴょう</rt></ruby></h2>
+        <div class="score-display" id="score-text"></div>
+        <div id="result-message"></div>
+        
+        <div id="claim-area" class="hidden">
+            <div class="success-box">
+                <h3 style="margin:0; color:#ff6b6b;">🏆 <ruby>合格<rt>ごうかく</rt></ruby>！おめでとう！</h3>
+                <p class="info-text"><strong>マップを<ruby>持<rt>も</rt></ruby>ってこの<ruby>画面<rt>がめん</rt></ruby>を<br><ruby>ゼミ生<rt>ぜみせい</rt></ruby>に<ruby>見<rt>み</rt></ruby>せてね！</strong></p>
+                <p style="font-size:14px; color:#666;">スタンプを<ruby>押<rt>お</rt></ruby>してもらうよ！</p>
+                <button class="genre-btn" style="margin-top:20px;" onclick="completeAndGoToGenre()">スタンプをもらったので<ruby>次<rt>つぎ</rt></ruby>へ</button>
+            </div>
+        </div>
+
+        <div id="done-area" class="hidden">
+            <button class="genre-btn" style="margin-top:20px; font-size:18px;" onclick="showScreen('genre-screen')">🌟 <ruby>好<rt>す</rt></ruby>きなクイズを<ruby>選<rt>えら</rt></ruby>んで<ruby>遊<rt>あそ</rt></ruby>ぶ！</button>
+        </div>
+
+        <button id="retry-btn" style="background:#eee; color:#333; font-size:14px; margin-top:20px;" onclick="showScreen('start-screen')"><ruby>最初<rt>さいしょ</rt></ruby>にもどる</button>
+    </div>
+</div>
+
+<script>
+window.onerror = function(m, u, l) { alert("エラー: " + m + "\n行: " + l); };
+
+// クイズデータ内の漢字にもrubyタグを追加
+const allQuizData = [
+    { q: "このシルエットはだれ？", img: "s1.jpeg", a: ["セイレーンハート", "ふく<ruby>丸<rt>まる</rt></ruby>", "ミィーナ", "<ruby>日<rt>にち</rt></ruby>カッツー"], c: 2, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s2.jpeg", a: ["ミィーナ", "ふく<ruby>丸<rt>まる</rt></ruby>", "カメラウル", "シネマウル"], c: 3, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s3.jpeg", a: ["エコラ", "エコバ", "チョウチョー", "エコタ"], c: 0, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s4.jpeg", a: ["こだま", "モノスピー", "ものれーる", "フリスビー"], c: 1, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s5.jpeg", a: ["ゾートール", "bボクトオル", "パオトール", "バオドール"], c: 2, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s6.jpeg", a: ["シャミタン", "ヒーフーミン", "キンモンキー", "シュミテン"], c: 3, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s7.jpeg", a: ["リリサス", "ココサス", "<ruby>天馬<rt>ぺがさす</rt></ruby>", "リーナス"], c: 0, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s8.jpeg", a: ["ルガーノ", "ニシキオニ", "アレハカミ", "キワミオニ"], c: 1, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s9.jpeg", a: ["サルサルサ", "モンモンンキー", "キンモンキー", "モンキッキ"], c: 2, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s10.jpeg", a: ["BAKU BAKU", "バクチャン", "カルちゃん", "ヒーフーミン"], c: 3, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s11.jpeg", a: ["ウドッチャイナ・<ruby>青瀧<rt>あおたき</rt></ruby>", "ウドちゃん・<ruby>赤瀧<rt>あかたき</rt></ruby>", "ルガーノ", "モノスピー"], c: 0, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s12.jpeg", a: ["キンモンキー", "ナンコードー", "ふく<ruby>丸<rt>まる</rt></ruby>", "カルちゃんダー"], c: 1, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s13.jpeg", a: ["ルルサス", "ヒーフーミン", "<ruby>麦<rt>むぎ</rt></ruby>バクくんベーカバク<ruby>子<rt>こ</rt></ruby>ちゃん", "ウドッチャイナ・<ruby>青瀧<rt>せいりゅう</rt></ruby>"], c: 2, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s14.jpeg", a: ["アレーア", "アルーエ<ruby>姫<rt>ひめ</rt></ruby>", "カルちゃんダー", "あづまSUN・<ruby>三代目<rt>さんだいめ</rt></ruby>"], c: 3, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s15.jpeg", a: ["ラサーン", "セイレーンハート", "ふく<ruby>丸<rt>まる</rt></ruby>", "<ruby>騎士<rt>きし</rt></ruby>ジェイン"], c: 0, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s16.jpeg", a: ["ルガーノ", "<ruby>堕天使<rt>だてんし</rt></ruby>ネイ", "ラサーン", "ディオン"], c: 1, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s17.jpeg", a: ["エコラ", "<ruby>麦<rt>むぎ</rt></ruby>バクくんベーカバク<ruby>子<rt>こ</rt></ruby>ちゃん", "カルちゃんダー", "シネマウル"], c: 2, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s18.jpeg", a: ["ディオン", "ヒーフーミン", "リカード", "ルガーノ"], c: 3, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s19.jpeg", a: ["ディオン", "パオトール", "モノノピー", "ミィーナ"], c: 0, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s20.jpeg", a: ["ナンコードー", "<ruby>騎士<rt>きし</rt></ruby>ジェイン", "アキラくん", "ジョイン"], c: 1, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s21.jpeg", a: ["<ruby>堕天使<rt>だてんし</rt></ruby>ネイ", "パンゲツ", "アレーア", "ルガーノ"], c: 2, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s22.jpeg", a: ["シュミテン", "リリサス", "マンゲツ", "パンゲツ"], c: 3, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s23.jpeg", a: ["アキラくん", "たっちー", "キンモンキー", "ニシキオニ"], c: 0, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s24.jpeg", a: ["たっちー", "セイレーンハート", "カルちゃんダー", "ヒーフーミン"], c: 1, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s25.jpeg", a: ["アレーア", "アロエ<ruby>姫<rt>ひめ</rt></ruby>", "アルーエ<ruby>姫<rt>ひめ</rt></ruby>", "ラサーン"], c: 2, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s26.jpeg", a: ["エコラ", "<ruby>福<rt>ふく</rt></ruby>まる", "イッヌさん", "ふく<ruby>丸<rt>まる</rt></ruby>"], c: 3, genre: "silhouette" },
+    { q: "このシルエットはだれ？", img: "s27.jpeg", a: ["たっちー", "あきらくん", "ディオン", "あづまSUN・<ruby>三代目<rt>さんだいめ</rt></ruby>"], c: 0, genre: "silhouette" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p11.jpeg", a: ["<ruby>五十番<rt>ごじゅうばん</rt></ruby>", "<ruby>二十番<rt>にじゅうばん</rt></ruby>", "<ruby>三千番<rt>さんぜんばん</rt></ruby>", "<ruby>五拾番<rt>ごじゅうばん</rt></ruby>"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p12.jpeg", a: ["イッコドウ", "ナンコードー", "ナンコドー", "ナンコウドウ"], c: 1, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p13.jpeg", a: ["BAKU BOKU", "BUKU BUKU", "BAKU BAKU", "BUBUBU"], c: 2, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p14.jpeg", a: ["<ruby>我妻魚店<rt>わがつまさかなてん</rt></ruby>", "<ruby>吾妻来店<rt>あづまらいてん</rt></ruby>", "<ruby>我妻米店<rt>わがつまこめてん</rt></ruby>", "<ruby>吾妻米店<rt>あづまこめてん</rt></ruby>"], c: 3, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp15.jpeg", a: ["ラサーン", "ラサンテ", "ラサンター", "サタンテ"], c: 1, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp16.jpeg", a: ["スタジオネオ", "スタジオメイ", "スタジオネイ", "スタジオネエ"], c: 2, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp17.jpeg", a: ["<ruby>鞄<rt>かばん</rt></ruby>の<ruby>神田屋<rt>かんだや</rt></ruby>", "<ruby>神田本店<rt>かんだほんてん</rt></ruby>", "<ruby>神戸屋<rt>こうべや</rt></ruby>カバン<ruby>店<rt>てん</rt></ruby>", "<ruby>神田屋鞄店<rt>かんだやかばんてん</rt></ruby>"], c: 3, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp18.jpeg", a: ["まちづくり<ruby>立川<rt>たちかわ</rt></ruby>", "まちをつくる！<ruby>立川<rt>たちかわ</rt></ruby>", "まちづくり<ruby>立花<rt>たちばな</rt></ruby>", "まちつくる<ruby>立川<rt>たちかわ</rt></ruby>"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp19.jpeg", a: ["JRA", "Norwegian Wood", "BAKU BAKU", "スタジオネイ"], c: 1, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp20.jpeg", a: ["AJR", "JAR", "JRA", "RJA"], c: 2, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p21.jpeg", a: ["アレアレア", "ナンコードー", "BAKU BAKU", "<ruby>立川<rt>たちかわ</rt></ruby>ダイス"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p22.jpeg", a: ["ラサンテ", "<ruby>焼肉<rt>やきにく</rt></ruby> <ruby>満月<rt>まんげつ</rt></ruby>", "<ruby>吾妻米店<rt>あづまこめてん</rt></ruby>", "<ruby>東京経済大学<rt>とうきょうけいざいだいがく</rt></ruby>"], c: 1, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp23.jpeg", a: ["<ruby>立川<rt>たちかわ</rt></ruby>アスレティックFC", "<ruby>立川<rt>たちかわ</rt></ruby>アスレティッククラブ", "<ruby>立川<rt>たちかわ</rt></ruby>アスレチックSC", "<ruby>立川<rt>たちかわ</rt></ruby>アスレティック"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp24.jpeg", a: ["<ruby>東京理科大学<rt>とうきょうりかだいがく</rt></ruby>", "<ruby>東京大学<rt>とうきょうだいがく</rt></ruby>", "<ruby>東京三農大学<rt>とうきょうさんのうだいがく</rt></ruby>", "<ruby>東京経済大学<rt>とうきょうけいざいだいがく</rt></ruby>"], c: 3, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p25.jpeg", a: ["JRE", "JRU", "JRA", "JRO"], c: 2, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "p26.jpeg", a: ["<ruby>小川商店<rt>おがわしょうてん</rt></ruby>", "<ruby>立川商店<rt>たちかわしょうてん</rt></ruby>", "<ruby>川町商店<rt>かわまちしょうてん</rt></ruby>", "<ruby>市川商店<rt>いちかわしょうてん</rt></ruby>"], c: 3, genre: "shop" },
+    { q: "このカードのモチーフとなったお<ruby>店<rt>みせ</rt></ruby>は？", img: "pp27.jpeg", a: ["<ruby>立川<rt>たちかわ</rt></ruby>ダイス", "<ruby>立川<rt>たちかわ</rt></ruby>バスケ", "ダイスクラブ", "ダイス<ruby>立川<rt>たちかわ</rt></ruby>"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "pp1.jpeg", a: ["<ruby>立川南口商店街連合会<rt>たちかわみなみぐちしょうてんがいれんごうかい</rt></ruby>", "<ruby>立川南口<rt>たちかわみなみぐち</rt></ruby>すずらん<ruby>通<rt>どお</rt></ruby>り<ruby>商店街新興組合<rt>しょうてんがいしんこうくみあい</rt></ruby>", "<ruby>立川南口<rt>たちかわみなみぐち</rt></ruby>いろは<ruby>通<rt>どお</rt></ruby>り<ruby>商店街振興組合<rt>しょうてんがいしんこうくみあい</rt></ruby>", "<ruby>立川南口中央通<rt>たちかわみなみぐちちゅうおうどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "p2.jpeg", a: ["<ruby>立川南口商店街<rt>たちかわみなみぐちしょうてんがい</rt></ruby>", "<ruby>日活大通<rt>にっかつおおどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>立川通<rt>たちかわどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>立川南口商店街振興組合<rt>たちかわみなみぐちしょうてんがいしんこうくみあい</rt></ruby>"], c: 1, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "p3.jpeg", a: ["<ruby>日活大通<rt>にっかつおおどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>立川南口商店街連合会<rt>たちかわみなみぐちしょうてんがいれんごうかい</rt></ruby>", "<ruby>南口西通<rt>みなみぐちにしどお</rt></ruby>り<ruby>西会商店会<rt>にしかいしょうてんかい</rt></ruby>", "<ruby>錦一二三商店会<rt>にしきひふみしょうてんかい</rt></ruby>"], c: 2, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "p4.jpeg", a: ["<ruby>立川南口北通<rt>たちかわみなみぐちきたどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>南北中央通<rt>なんぼくちゅうおうどお</rt></ruby>り<ruby>商店街<rt>しょうてんがい</rt></ruby>", "<ruby>立川南口<rt>たちかわみなみぐち</rt></ruby>すずらん<ruby>通<rt>どお</rt></ruby>り<ruby>商店街新興組合<rt>しょうてんがいしんこうくみあい</rt></ruby>", "<ruby>立川南口中央通<rt>たちかわみなみぐちちゅうおうどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>"], c: 3, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "p5.jpeg", a: ["<ruby>立川南口商店街振興組合<rt>たちかわみなみぐちしょうてんがいしんこうくみあい</rt></ruby>", "<ruby>立川南口<rt>たちかわみなみぐち</rt></ruby>いろは<ruby>通<rt>どお</rt></ruby>り<ruby>商店街振興組合<rt>しょうてんがいしんこうくみあい</rt></ruby>", "<ruby>立川南口中央通<rt>たちかわみなみぐちちゅうおうどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>立川商店会<rt>たちかわしょうてんかい</rt></ruby>"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "p6.jpeg", a: ["<ruby>立川南口<rt>たちかわみなみぐち</rt></ruby>すずらん<ruby>通<rt>どお</rt></ruby>り<ruby>商店会振興<rt>しょうてんかいしんこう</rt></ruby>", "<ruby>立川南口<rt>たちかわみなみぐち</rt></ruby>いろは<ruby>通<rt>どお</rt></ruby>り<ruby>商店街振興組合<rt>しょうてんがいしんこうくみあい</rt></ruby>", "<ruby>南口商店会振興組合<rt>みなみぐちしょうてんかいしんこうくみあい</rt></ruby>", "<ruby>立川南口商店街振興会<rt>たちかわみなみぐちしょうてんがいしんこうかい</rt></ruby>"], c: 1, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "pp7.jpeg", a: ["<ruby>南口西通<rt>みなみぐちにしどお</rt></ruby>り<ruby>西会商店会<rt>にしかいしょうてんかい</rt></ruby>", "<ruby>日活大通<rt>にっかつおおどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>立川南口<rt>たちかわみなみぐち</rt></ruby>すずらん<ruby>通<rt>どお</rt></ruby>り<ruby>商店街新興組合<rt>しょうてんがいしんこうくみあい</rt></ruby>", "<ruby>立川南口商店街<rt>たちかわみなみぐちしょうてんがい</rt></ruby>"], c: 2, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "pp8.jpeg", a: ["<ruby>錦北通<rt>にしききたどお</rt></ruby>り<ruby>商店街<rt>しょうてんがい</rt></ruby>", "にしき<ruby>商店会振興組合<rt>しょうてんかいしんこうくみあい</rt></ruby>", "<ruby>商店会錦新興組合<rt>しょうてんかいにしきしんこうくみあい</rt></ruby>", "<ruby>錦商店街振興組合<rt>にしきしょうてんがいしんこうくみあい</rt></ruby>"], c: 3, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "pp9.jpeg", a: ["<ruby>錦中央通<rt>にしきちゅうおうどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>錦東通<rt>にしきひがしどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>錦西通<rt>にしきにしどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>", "<ruby>錦南通<rt>にしきみなみどお</rt></ruby>り<ruby>商店会<rt>しょうてんかい</rt></ruby>"], c: 0, genre: "shop" },
+    { q: "このカードのモチーフとなった<ruby>商店街<rt>しょうてんがい</rt></ruby>は？", img: "pp10.jpeg", a: ["<ruby>線二一三商店会<rt>せんふひみしょうてんかい</rt></ruby>", "<ruby>錦一二三商店会<rt>にしきひふみしょうてんかい</rt></ruby>", "<ruby>一二三錦商店会<rt>ひふみにしきしょうてんかい</rt></ruby>", "<ruby>錦三二一商店会<rt>にしきさんにいちしょうてんかい</rt></ruby>"], c: 1, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p1.jpeg", a: ["マァーナ", "ピィーヤ", "ラフィーネ", "ミィーナ"], c: 3, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp2.jpeg", a: ["カメラウル", "シネマウル", "ココナウル", "シネマスター"], c: 1, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp3.jpeg", a: ["アルーエ", "ディエゴ", "エコラ", "リリサス"], c: 2, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp4.jpeg", a: ["モノチャン", "モノノピー", "モノレー", "モノスピー"], c: 3, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp5.jpeg", a: ["パオトール", "ゾートール", "パオトークン", "ゾウジルシ"], c: 0, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp6.jpeg", a: ["シュンテン", "シュミテン", "シャミセン", "シェイン"], c: 1, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p7.jpeg", a: ["リリサス", "ルルサス", "ララサス", "レレサス"], c: 0, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p8.jpeg", a: ["イチシキオニ", "ニシキオニ", "サンシキオニ", "ヨウシキオニ"], c: 1, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p9.jpeg", a: ["ギンモンキー", "ドウモンキー", "キンモンキー", "テツモンキー"], c: 2, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p10.jpeg", a: ["ムフフンフー", "フーヒーミン", "ミンフーフー", "ヒーフーミン"], c: 3, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp11.jpeg", a: ["ウドッチャイナ・<ruby>青瀧<rt>せいりゅう</rt></ruby>", "ウドちゃん・<ruby>赤瀧<rt>あかりゅう</rt></ruby>", "ウッチャイナ・<ruby>黄龍<rt>こうりゅう</rt></ruby>", "ウドッチャイナ・<ruby>黒瀧<rt>こくりゅう</rt></ruby>"], c: 0, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp12.jpeg", a: ["ナンコー<ruby>薬局<rt>やっきょく</rt></ruby>", "ナンコードー", "ナンコーダ", "パンコードー"], c: 1, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp13.jpeg", a: ["<ruby>麦<rt>むぎ</rt></ruby>パックンベーカバク<ruby>男<rt>お</rt></ruby>くん", "<ruby>麦<rt>むぎ</rt></ruby>バクくんケーキパック<ruby>子<rt>こ</rt></ruby>ちゃん", "<ruby>麦<rt>むぎ</rt></ruby>バクくんベーカバク<ruby>子<rt>こ</rt></ruby>ちゃん", "<ruby>麦<rt>むぎ</rt></ruby>バクくんベーカパン<ruby>粉<rt>こ</rt></ruby>ちゃん"], c: 2, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp14.jpeg", a: ["あづまSUN・<ruby>四代目<rt>よんだいめ</rt></ruby>", "あづまSAN・<ruby>二代目<rt>にだいめ</rt></ruby>", "あづまSUN・<ruby>八代目<rt>はちだいめ</rt></ruby>", "あづまSUN・<ruby>三代目<rt>さんだいめ</rt></ruby>"], c: 3, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p15.jpeg", a: ["ラサーン", "ラサンテ", "ラサーヌ", "ラセンタ"], c: 0, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p16.jpeg", a: ["<ruby>堕天使<rt>だてんし</rt></ruby>メイ", "<ruby>堕天使<rt>だてんし</rt></ruby>ネイ", "<ruby>遣隋使<rt>けんずいし</rt></ruby>レイ", "<ruby>堕天使<rt>だてんし</rt></ruby>ネオ"], c: 1, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p17.jpeg", a: ["ガーターダー", "カルチュンタ", "カルちゃんダー", "カルちゅんサー"], c: 2, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p18.jpeg", a: ["ブルーノ", "ルダーノ", "リガーノ", "ルガーノ"], c: 3, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p19.jpeg", a: ["ディオン", "ジュゴン", "ディエゴ", "ジョージ"], c: 0, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p20.jpeg", a: ["<ruby>騎士<rt>きし</rt></ruby>ジェーン", "<ruby>騎士<rt>きし</rt></ruby>ジェイン", "<ruby>騎士<rt>きし</rt></ruby>じゃーん", "<ruby>騎士<rt>きし</rt></ruby>ジョイン"], c: 1, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp21.jpeg", a: ["アレアレア", "ナンコードー", "BAKU BAKU", "<ruby>立川<rt>たちかわ</rt></ruby>ダイス"], c: 0, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp22.jpeg", a: ["マンゲツ", "パンゲツ", "<ruby>焼肉<rt>やきにく</rt></ruby>パンダ", "ゲツパン"], c: 1, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p23.jpeg", a: ["アスレくん", "あきら<ruby>社長<rt>しゃちょう</rt></ruby>", "アキラくん", "アスレ<ruby>社長<rt>しゃちょう</rt></ruby>"], c: 2, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p24.jpeg", a: ["スイマセーンハート", "ポセイドンハート", "ラブリーセイレーン", "セイレーンハート"], c: 3, genre: "name" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp25.jpeg", a: ["プリンセスアルーエ", "アルーエ<ruby>姫<rt>ひめ</rt></ruby>", "プリンセスアルーエ", "アレーア<ruby>姫<rt>ひめ</rt></ruby>"], c: 1, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "pp26.jpeg", a: ["まる<ruby>福<rt>ふく</rt></ruby>", "ふく<ruby>丸<rt>まる</rt></ruby>", "もち<ruby>丸<rt>まる</rt></ruby>", "もちすけ"], c: 2, genre: "shop" },
+    { q: "このカードのモンスター<ruby>名<rt>めい</rt></ruby>は？", img: "p27.jpeg", a: ["たっち－", "ダイスくん", "ダイちゃん", "つっちー"], c: 0, genre: "name" },
+    { q: "セイレーンハートのモチーフは？", img: "p1.jpeg", a: ["<ruby>東京経済大学<rt>とうきょうけいざいだいがく</rt></ruby>の<ruby>池<rt>いけ</rt></ruby>", "<ruby>東京経済大学<rt>とうきょうけいざいだいがく</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>", "<ruby>東京経済大学<rt>とうきょうけいざいだいがく</rt></ruby>のサークル", "<ruby>東京経済大学<rt>とうきょうけいざいだいがく</rt></ruby>のパッション"], c: 0, genre: "name" }
+];
+
+let currentQuestions = [];
+let currentIndex = 0;
+let score = 0;
+
+function showScreen(id) {
+    const ids = ['start-screen', 'genre-screen', 'quiz-screen', 'result-screen'];
+    ids.forEach(function(s) { document.getElementById(s).classList.add('hidden'); });
+    document.getElementById(id).classList.remove('hidden');
+}
+
+function checkClaimStatus() {
+    let isClaimed = false;
+    try { isClaimed = localStorage.getItem('tachimon_claimed') === 'true'; } catch(e) {}
+    document.getElementById('already-claimed-msg').classList.toggle('hidden', !isClaimed);
+    document.getElementById('start-msg').classList.toggle('hidden', isClaimed);
+}
+
+function startQuiz(genre) {
+    if (genre === 'all') {
+        const sil = allQuizData.filter(d => d.genre === 'silhouette').sort(() => Math.random() - 0.5);
+        const sho = allQuizData.filter(d => d.genre === 'shop').sort(() => Math.random() - 0.5);
+        const nam = allQuizData.filter(d => d.genre === 'name').sort(() => Math.random() - 0.5);
+        let pool = [sil.pop(), sho.pop(), nam.pop()];
+        let remains = [...sil, ...sho, ...nam].sort(() => Math.random() - 0.5);
+        currentQuestions = pool.concat(remains.slice(0, 2)).sort(() => Math.random() - 0.5);
+    } else {
+        let pool = allQuizData.filter(d => d.genre === genre);
+        currentQuestions = pool.sort(() => Math.random() - 0.5).slice(0, 5);
+    }
+    currentIndex = 0;
+    score = 0;
+    showScreen('quiz-screen');
+    showQuestion();
+}
+
+function showQuestion() {
+    const q = currentQuestions[currentIndex];
+    // innerTextだとタグが消えるためinnerHTMLを使用
+    document.getElementById('progress').innerText = "第 " + (currentIndex + 1) + " 問 / " + currentQuestions.length;
+    document.getElementById('question-text').innerHTML = q.q;
+    const imgTag = document.getElementById('quiz-image');
+    if (q.img) { imgTag.src = q.img; imgTag.classList.remove('hidden'); } else { imgTag.classList.add('hidden'); }
+    const choicesDiv = document.getElementById('choices');
+    choicesDiv.innerHTML = '';
+    q.a.forEach(function(text, idx) {
+        const btn = document.createElement('button');
+        btn.innerHTML = text; // ここもinnerHTMLに
+        btn.onclick = function() { selectAnswer(idx); };
+        choicesDiv.appendChild(btn);
+    });
+}
+
+function selectAnswer(idx) {
+    // 正解のテキスト（タグなし）を取得してアラートに表示
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = currentQuestions[currentIndex].a[currentQuestions[currentIndex].c];
+    const correctTextPlain = tempDiv.textContent || tempDiv.innerText;
+
+    if (idx === currentQuestions[currentIndex].c) { alert("正解！"); score++; } 
+    else { alert("残念！正解は「" + correctTextPlain + "」でした。"); }
+    currentIndex++;
+    if (currentIndex < currentQuestions.length) { showQuestion(); } 
+    else { showResult(); }
+}
+
+function showResult() {
+    showScreen('result-screen');
+    document.getElementById('score-text').innerText = score + " / " + currentQuestions.length;
+    
+    let isClaimed = false;
+    try { isClaimed = localStorage.getItem('tachimon_claimed') === 'true'; } catch(e) {}
+    
+    const msg = document.getElementById('result-message');
+    const claimArea = document.getElementById('claim-area');
+    const doneArea = document.getElementById('done-area');
+    const retryBtn = document.getElementById('retry-btn');
+    
+    msg.innerHTML = (score >= 4) ? "<strong>合格！</strong>" : "あと一歩！4問正解で合格だよ。";
+
+    if (isClaimed) {
+        claimArea.classList.add('hidden');
+        doneArea.classList.remove('hidden'); 
+        retryBtn.classList.add('hidden'); 
+    } else {
+        if (score >= 4) {
+            claimArea.classList.remove('hidden');
+            doneArea.classList.add('hidden');
+            retryBtn.classList.add('hidden');
+        } else {
+            claimArea.classList.add('hidden');
+            doneArea.classList.add('hidden');
+            retryBtn.classList.remove('hidden');
+        }
+    }
+}
+
+function completeAndGoToGenre() {
+    try { localStorage.setItem('tachimon_claimed', 'true'); } catch(e) {}
+    checkClaimStatus();
+    showScreen('genre-screen');
+}
+
+let debugCount = 0;
+function resetAction() {
+    debugCount++;
+    if (debugCount >= 5) {
+        try { localStorage.removeItem('tachimon_claimed'); } catch(e) {}
+        alert("リセットしました");
+        debugCount = 0;
+        location.reload();
+    }
+}
+document.getElementById('main-title').onclick = resetAction;
+document.getElementById('result-title').onclick = resetAction;
+
+window.onload = checkClaimStatus;
+</script>
+</body>
+</html>
